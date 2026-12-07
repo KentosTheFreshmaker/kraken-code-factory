@@ -52,6 +52,13 @@ approver (opus) ── APPROVE → ready:        PR.md (+ REVIEW.md) drafted, yo
                 └─ DENY    → needs-human:  same files, REVIEW.md says why
 ```
 
+Nothing passes by default. When the machine can't run a check (`checks.sh`
+exits 75: a missing tool, service or package), the gate says `GATE: BLOCKED`;
+when a reviewer can't do its review (no browser, a dev server that won't
+start), it says `VERDICT: BLOCKED` with remediation steps. Either sends the job
+straight to `needs-human`, not back to the builder, who can't fix the machine.
+Fix the cause and send it back with `/factory <feedback>`.
+
 One Claude Code session orchestrates every job, `concurrency` at a time.
 Each job gets its own git worktree and branch; each work package gets its own
 too. All state lives in `factory/jobs/`, so if the session dies,

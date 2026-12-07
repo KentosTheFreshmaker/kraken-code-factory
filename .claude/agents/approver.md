@@ -73,6 +73,10 @@ APPROVE only if all of these hold:
 - The change follows every decision the operator approved in
   `spec-approval.md` and the spec's `## Operator decisions`.
 
+If you can't check one of them (a command you need fails for a reason
+outside the branch, a file is missing), DENY and say what a human must fix:
+never APPROVE what you couldn't verify.
+
 DENY if any of them fails, or if the change rests on a product, data, ops or
 security choice the operator never saw: one the builder made on its own, or a
 spec Assumption that should have been a Decision for the operator. Decisions

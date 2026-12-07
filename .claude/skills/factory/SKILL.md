@@ -215,7 +215,8 @@ gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
   the user.
 - `STATUS: BLOCKED`: `factory/bin/job advance <id> needs-human`.
 
-**gate.** Run `factory/bin/gate <id>`. It prints `GATE: PASS` or `GATE: FAIL`.
+**gate.** Run `factory/bin/gate <id>`. It prints `GATE: PASS`, `GATE: FAIL` or
+`GATE: BLOCKED`.
 
 - PASS: `factory/bin/job advance <id> review`. It may print reviewers the diff
   added (for example `ops, opsec` for a Dockerfile change). Go to **review**.
@@ -224,6 +225,10 @@ gate's `round-<N-1>/checks.md`, the reviews in `round-<N-1>/`, or
   resume `builder-<id>` for the next round with
   `The gate failed: read round-<N-1>/checks.md and checks.log, fix it, push, and update build.md.`
   No reviewer runs on a failing build.
+- BLOCKED: the machine can't run the checks (a missing tool, service or
+  package). `factory/bin/job advance <id> needs-human`, and tell the user what
+  `round-<N>/checks.log` says to fix. Don't resume the builder: it can't fix
+  the machine.
 
 **review.** Read `job.json` `agents.reviewers` again (the gate step may have
 added some). Spawn every reviewer in it **in one message**, so they run in
@@ -232,6 +237,10 @@ parallel: `subagent_type` `reviewer-<r>`, model from the same map, prompt
 Each time one finishes, run `factory/bin/job sync <id>` so the dashboard fills
 in. When every reviewer has finished:
 
+- any BLOCKED (checked first): a reviewer couldn't do its review.
+  `factory/bin/job advance <id> needs-human`; it puts each blocked review's
+  `## Remediation` in `decision.md`. Tell the user what to fix. Never treat a
+  BLOCKED review as a pass or rerun it before the cause is fixed.
 - all PASS: `factory/bin/job advance <id> approve`, then spawn `approver` with
   `<header> Final round: <N>.`
 - any CHANGES: `factory/bin/job advance <id> build` (or `needs-human` when it

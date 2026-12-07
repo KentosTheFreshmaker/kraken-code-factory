@@ -132,8 +132,9 @@ evidence, split into two kinds:
   `--fix` over everything.
 - For criteria you can see on a page, start the dev server from AGENTS.md in
   the worktree on your port, then look at the page with the `agent-browser`
-  CLI (run `agent-browser skills get core` first to learn it), or the
-  browser tool AGENTS.md names when `agent-browser` isn't installed. Pass
+  CLI (run `agent-browser skills get core` first to learn it). If the dev
+  server or `agent-browser` doesn't work, write a BLOCKED build file with the
+  command, the error and how to fix it; don't skip the check. Pass
   `--session <job-id>-<builder name>` on every `agent-browser` call, so other
   builders never drive your browser. Close it when you're done and stop the dev
   server. Stop only the server on your port (`lsof -tiTCP:<port>

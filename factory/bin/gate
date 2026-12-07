@@ -2,7 +2,7 @@
 """The deterministic gate: does the job's branch pass the repo's checks?
 
 Usage:
-  gate <job-id>            write round-N/checks.md; exit 0 on PASS, 1 on FAIL
+  gate <job-id>            write round-N/checks.md; exit 0 on PASS, 1 on FAIL, 3 on BLOCKED
   gate --check <job-id> [<worktree>]   run the checks like the gate (same environment) and write nothing
   gate --hook              builder Stop hook: run the checks once in the builder's worktree, exit 2 on failure
 
@@ -10,6 +10,10 @@ The gate runs the main checkout's factory/checks.sh inside the job's worktree,
 so a branch can't change the checks it is judged by. It also fails when the
 branch modifies or deletes a file matching config.json `protected_paths`
 (fnmatch patterns, where `*` also matches `/`). Adding new files is fine.
+
+checks.sh exits 75 (EX_TEMPFAIL) when the machine can't run the checks: a
+missing tool, service or package, not a problem in the branch. That is
+GATE: BLOCKED, which goes to a human instead of another build round.
 """
 
 import fnmatch
@@ -25,6 +29,7 @@ FACTORY = REPO / "factory"
 CONFIG = json.loads((FACTORY / "config.json").read_text())
 CHECKS = FACTORY / "checks.sh"
 TAIL = 80
+BLOCKED_EXIT = 75  # EX_TEMPFAIL: the machine can't run the checks
 
 
 def die(msg):
@@ -84,12 +89,15 @@ def gate(job_id):
     qa_commit = git(qa_wt, "rev-parse", "HEAD").strip() if qa_wt else ""
     protected = protected_changes(worktree)
     code, log, seconds = run_checks(worktree, job_id)
-    verdict = "PASS" if code == 0 and not protected else "FAIL"
+    verdict = ("FAIL" if protected else "PASS" if code == 0
+               else "BLOCKED" if code == BLOCKED_EXIT else "FAIL")
     name = "checks"
     (round_dir / f"{name}.log").write_text(log)
     tail = "\n".join(log.rstrip().splitlines()[-TAIL:])
     summary = [
-        f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s",
+        f"checks.sh {'passed' if code == 0 else f'failed with exit {code}'} in {seconds}s"
+        + (": this machine can't run the checks (fix the environment, not the branch)"
+           if verdict == "BLOCKED" else ""),
         f"Protected paths: {'changed: ' + ', '.join(protected) if protected else 'none changed'}",
         f"Commit {commit[:7]}" + (f", QA branch at {qa_commit[:7]}" if qa_commit else ""),
     ]
@@ -102,7 +110,7 @@ def gate(job_id):
     )
     print(f"GATE: {verdict} ({job_id} round {job['round']}, checks.sh exit {code} in {seconds}s"
           + (f", protected paths changed: {', '.join(protected)}" if protected else "") + ")")
-    sys.exit(0 if verdict == "PASS" else 1)
+    sys.exit({"PASS": 0, "FAIL": 1, "BLOCKED": 3}[verdict])
 
 
 def hook():
@@ -116,6 +124,12 @@ def hook():
     worktree = prompt.split("Worktree: ", 1)[1].split(". ", 1)[0].strip()
     job_id = prompt.split("Job: ", 1)[1].split(".", 1)[0].strip() if "Job: " in prompt else None
     code, log, _ = run_checks(worktree, job_id)
+    if code == BLOCKED_EXIT:
+        tail = "\n".join(log.rstrip().splitlines()[-40:])
+        print(f"factory/checks.sh can't run on this machine (exit {code}). Don't work around it: "
+              f"write STATUS: BLOCKED in build.md with the error and how to fix it.\n\n{tail}",
+              file=sys.stderr)
+        sys.exit(2)
     if code != 0:
         tail = "\n".join(log.rstrip().splitlines()[-40:])
         print(f"factory/checks.sh fails in your worktree (exit {code}). The gate will reject this "

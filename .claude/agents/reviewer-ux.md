@@ -38,8 +38,10 @@ the operator's to start.
 If the change shows up on a page, use it like a visitor would. Start the dev
 server from AGENTS.md in the worktree, in the background, on your port.
 
-Then use the `agent-browser` CLI (run `agent-browser skills get core` first),
-or the browser tool AGENTS.md names when it isn't installed.
+Then use the `agent-browser` CLI (run `agent-browser skills get core` first).
+If the dev server won't start, `agent-browser` is missing or can't open the
+page, or the page can't show the flow the spec changes (for example its API
+is unreachable), write `VERDICT: BLOCKED`: don't review from the code alone.
 Pass `--session <job-id>-ux` on every `agent-browser` call, so other jobs'
 reviewers never drive your browser. Don't sign in or submit forms: the dev
 server may talk to real services. When you're done, run
@@ -64,7 +66,7 @@ If the branch has no user-facing change, write PASS and say so.
 ## Write review-ux.md
 
 ```markdown
-VERDICT: PASS | CHANGES
+VERDICT: PASS | CHANGES | BLOCKED
 
 ## Summary
 - 3 to 5 short bullets: what happened in this step and why
@@ -74,9 +76,20 @@ VERDICT: PASS | CHANGES
 
 ## Notes
 Non-blocking observations. Optional.
+
+## Remediation
+Only for BLOCKED: what stopped the review, and the steps a human takes to fix it.
 ```
 
-- The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+- The first line must be exactly `VERDICT: PASS`, `VERDICT: CHANGES` or
+  `VERDICT: BLOCKED`.
+- Use BLOCKED when you can't do this review for its purpose: a tool you need
+  is missing or broken (the browser, the dev server, a command), something you
+  must read or run isn't reachable, or anything outside the branch stops you.
+  Never PASS a review you couldn't do, and never fall back to a weaker review:
+  BLOCKED sends the job to a human, who fixes the cause and reruns it. Under
+  `## Remediation`, give the exact command and error and the steps that fix
+  it. A problem in the branch itself is CHANGES, not BLOCKED.
 - Use CHANGES only for problems a visitor would actually hit that are in scope
   for the spec. Put matters of taste under Notes.
 - `## Summary` comes right after the header: 3 to 5 short bullets a human can
