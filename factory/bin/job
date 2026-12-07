@@ -301,7 +301,7 @@ def sync(job):
             job["reviews"] = {}
             for r in reviewers(job):
                 line = first_line(rd / f"review-{r}.md")
-                m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES)", line or "")
+                m = re.fullmatch(r"VERDICT:\s*(PASS|CHANGES|BLOCKED)", line or "")
                 job["reviews"][r] = m.group(1) if m else ("pending" if line is None else "invalid")
     decision = first_line(d / "decision.md")
     job["decision"] = decision if decision in {"APPROVE", "DENY", "ESCALATE"} else None
@@ -663,6 +663,10 @@ def require(cond, msg):
         raise Refused(msg)
 
 
+# checks.sh exits with this when the machine can't run the checks (EX_TEMPFAIL).
+BLOCKED_EXIT = 75
+
+
 def escalate(job, why):
     """Write decision.md for an escalation the approver didn't make."""
     (job_dir(job["id"]) / "decision.md").write_text(f"ESCALATE\n\n## Why\n{why}\n")
@@ -672,7 +676,7 @@ def check_reviews_done(job):
     rd = round_dir(job)
     missing = [r for r in reviewers(job) if not (rd / f"review-{r}.md").exists()]
     require(not missing, f"round {job['round']} is missing reviews from: {', '.join(missing)}")
-    bad = [r for r, v in job["reviews"].items() if v not in {"PASS", "CHANGES"}]
+    bad = [r for r, v in job["reviews"].items() if v not in {"PASS", "CHANGES", "BLOCKED"}]
     require(not bad, f"first line isn't a verdict in review-{bad[0]}.md" if bad else "")
 
 
@@ -883,6 +887,12 @@ def advance(job, stage):
             job["reviews"] = {r: "pending" for r in reviewers(job)}
             # Routing can add reviewers in a later round: record who reviews this one.
             job.setdefault("round_reviewers", {})[str(job["round"])] = reviewers(job)
+        elif h.get("GATE") == "BLOCKED":
+            # The machine couldn't run the checks: not the branch's fault, so no build round.
+            require(stage == "needs-human", "the gate is BLOCKED; go to needs-human")
+            escalate(job, f"The gate couldn't run the checks on this machine in round {job['round']} "
+                          f"(checks.sh exit {BLOCKED_EXIT}). Fix the environment as round-{job['round']}/checks.log "
+                          "says, then send the job back with `job feedback`.")
         else:
             require(h.get("GATE") == "FAIL", "the gate passed")
             last = job["round"] >= job["round_limit"]
@@ -897,7 +907,15 @@ def advance(job, stage):
     elif old == "review":
         check_reviews_done(job)
         changes = [r for r, v in job["reviews"].items() if v == "CHANGES"]
-        if stage == "approve":
+        blocked = [r for r, v in job["reviews"].items() if v == "BLOCKED"]
+        if blocked:
+            # A reviewer couldn't do its review: a human fixes the cause, never another build round.
+            require(stage == "needs-human", f"reviews are BLOCKED: {', '.join(blocked)}; go to needs-human")
+            escalate(job, f"Reviews couldn't run in round {job['round']}: {', '.join(blocked)}. Fix the cause, "
+                          "then send the job back with `job feedback`.\n\n"
+                          + "\n\n".join(f"### {r}\n" + (section(round_dir(job) / f"review-{r}.md", "Remediation")
+                                                         or "(no Remediation section)") for r in blocked))
+        elif stage == "approve":
             require(not changes, f"reviews want CHANGES: {', '.join(changes)}")
             archive_decision(job)  # the approver decides this round afresh
         else:

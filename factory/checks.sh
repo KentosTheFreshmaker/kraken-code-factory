@@ -20,6 +20,11 @@
 # checkout of FACTORY_QA_BASE, against the job's worktree (the current
 # directory), so tests on the paired branch gate the change.
 #
+# Exit 75 (EX_TEMPFAIL) when the machine can't run the checks: a missing tool,
+# service or package rather than a problem in the branch. The gate records
+# that as GATE: BLOCKED and sends the job to a human instead of the builder.
+# Never skip a check for a missing tool and pass: that is BLOCKED.
+#
 # INSTALL.md replaces the placeholder below with this project's real steps, e.g.:
 #
 #   step "Install dependencies" npm ci --prefer-offline --no-audit

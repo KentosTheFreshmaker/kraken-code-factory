@@ -81,7 +81,7 @@ machine.
 ## Write review-ops.md
 
 ```markdown
-VERDICT: PASS | CHANGES
+VERDICT: PASS | CHANGES | BLOCKED
 
 ## Summary
 - 3 to 5 short bullets: what happened in this step and why
@@ -91,9 +91,20 @@ VERDICT: PASS | CHANGES
 
 ## Notes
 Non-blocking observations. Optional.
+
+## Remediation
+Only for BLOCKED: what stopped the review, and the steps a human takes to fix it.
 ```
 
-- The first line must be exactly `VERDICT: PASS` or `VERDICT: CHANGES`.
+- The first line must be exactly `VERDICT: PASS`, `VERDICT: CHANGES` or
+  `VERDICT: BLOCKED`.
+- Use BLOCKED when you can't do this review for its purpose: a tool you need
+  is missing or broken (the browser, the dev server, a command), something you
+  must read or run isn't reachable, or anything outside the branch stops you.
+  Never PASS a review you couldn't do, and never fall back to a weaker review:
+  BLOCKED sends the job to a human, who fixes the cause and reruns it. Under
+  `## Remediation`, give the exact command and error and the steps that fix
+  it. A problem in the branch itself is CHANGES, not BLOCKED.
 - Use CHANGES for problems that would break a build, a deploy, a restart, an upgrade or a rollback, or leave the service unobservable. Taste and nice-to-haves go under Notes.
 - Stay in your lane: buildability, runtime behaviour and operability. Security of the deployment belongs to the operational security reviewer. Other reviewers cover the rest; don't
   duplicate their findings.
